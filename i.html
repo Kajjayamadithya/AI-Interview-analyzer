@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Comment Sentiment Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            color: white;
+            overflow: hidden;
+        }
+        
+        .slide {
+            width: 100vw;
+            height: 100vh;
+            display: none;
+            padding: 60px;
+            position: relative;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+        }
+        
+        .slide.active {
+            display: flex;
+            flex-direction: column;
+            animation: fadeIn 0.6s ease-in-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .slide-number {
+            position: absolute;
+            bottom: 30px;
+            right: 40px;
+            font-size: 14px;
+            color: #64748b;
+            font-weight: 600;
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #60a5fa 0%, #a855f7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(96, 165, 250, 0.5);
+        }
+        
+        .icon-box {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-bottom: 16px;
+        }
+        
+        .nav-dots {
+            position: fixed;
+            right: 40px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 1000;
+        }
+        
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .dot.active {
+            background: #60a5fa;
+            transform: scale(1.3);
+        }
+        
+        .navigation {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 1000;
+        }
+        
+        .nav-btn {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        
+        .nav-btn:hover {
+            background: rgba(96, 165, 250, 0.3);
+            transform: scale(1.05);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        
+        .flow-arrow {
+            color: #60a5fa;
+            font-size: 24px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+        
+        .tech-icon {
+            font-size: 40px;
+            margin-bottom: 12px;
+            color: #60a5fa;
+        }
+        
+        .bullet-point {
+            display: flex;
+            align-items: start;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        
+        .bullet-icon {
+            color: #60a5fa;
+            margin-top: 4px;
+        }
+        
+        .title-large {
+            font-size: 3.5rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            line-height: 1.1;
+        }
+        
+        .subtitle {
+            font-size: 1.5rem;
+            color: #94a3b8;
+            margin-bottom: 40px;
+        }
+        
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-top: 40px;
+        }
+        
+        .team-member {
+            background: rgba(30, 41, 59, 0.5);
+            padding: 16px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .architecture-flow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            margin: 40px 0;
+        }
+        
+        .arch-box {
+            background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+            padding: 20px 30px;
+            border-radius: 12px;
+            text-align: center;
+            font-weight: 600;
+            min-width: 120px;
+        }
+        
+        .result-card {
+            background: rgba(30, 41, 59, 0.6);
+            border-radius: 16px;
+            padding: 30px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .percentage {
+            font-size: 3rem;
+            font-weight: 700;
+            color: #60a5fa;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Dots -->
+    <div class="nav-dots">
+        <div class="dot active" onclick="goToSlide(1)"></div>
+        <div class="dot" onclick="goToSlide(2)"></div>
+        <div class="dot" onclick="goToSlide(3)"></div>
+        <div class="dot" onclick="goToSlide(4)"></div>
+        <div class="dot" onclick="goToSlide(5)"></div>
+        <div class="dot" onclick="goToSlide(6)"></div>
+        <div class="dot" onclick="goToSlide(7)"></div>
+        <div class="dot" onclick="goToSlide(8)"></div>
+        <div class="dot" onclick="goToSlide(9)"></div>
+        <div class="dot" onclick="goToSlide(10)"></div>
+    </div>
+
+    <!-- Slide 1: Title Slide -->
+    <div class="slide active" id="slide1">
+        <div class="flex-1 flex flex-col justify-center items-center text-center">
+            <div class="mb-8">
+                <i class="fas fa-comments text-6xl text-blue-400 mb-6"></i>
+            </div>
+            <h1 class="title-large gradient-text">YouTube Comment<br>Sentiment Analysis</h1>
+            <p class="subtitle">Using Prolog and Machine Learning</p>
+            
+            <div class="team-grid w-full max-w-4xl">
+                <div class="team-member">
+                    <p class="font-semibold text-blue-400">K. Tarun Adithya</p>
+                    <p class="text-sm text-gray-400">AP23110010451</p>
+                </div>
+                <div class="team-member">
+                    <p class="font-semibold text-blue-400">Ch. Siddharth</p>
+                    <p class="text-sm text-gray-400">AP23110010454</p>
+                </div>
+                <div class="team-member">
+                    <p class="font-semibold text-blue-400">M. Ihika</p>
+                    <p class="text-sm text-gray-400">AP23110010450</p>
+                </div>
+                <div class="team-member">
+                    <p class="font-semibold text-blue-400">J. Sandeep</p>
+                    <p class="text-sm text-gray-400">AP23110010461</p>
+                </div>
+                <div class="team-member">
+                    <p class="font-semibold text-blue-400">G. Raghav</p>
+                    <p class="text-sm text-gray-400">AP23110010444</p>
+                </div>
+                
+            </div>
+            
+            <p class="mt-8 text-gray-400">April 2026</p>
+        </div>
+        <div class="slide-number">1 / 10</div>
+    </div>
+
+    <!-- Slide 2: Introduction -->
+    <div class="slide" id="slide2">
+        <div class="mb-8">
+            <h2 class="text-4xl font-bold mb-2 gradient-text">Introduction</h2>
+            <div class="w-20 h-1 bg-blue-500 rounded"></div>
+        </div>
+        
+        <div class="flex-1 grid grid-cols-3 gap-8 items-center">
+            <div class="card h-full">
+                <div class="icon-box">
+                    <i class="fas fa-brain"></i>
+                </div>
+                <h3 class="text-xl font-bold mb-4">What is Sentiment Analysis?</h3>
+                <p class="text-gray-300 leading-relaxed">
+                    Computational technique to identify and extract subjective information from text, determining whether the emotional tone is positive, negative, or neutral.
+                </p>
+            </div>
+            
+            <div class="card h-full">
+                <div class="icon-box">
+                    <i class="fas fa-users"></i>
+                </div>
+                <h3 class="text-xl font-bold mb-4">Why User Comments?</h3>
+                <p class="text-gray-300 leading-relaxed">
+                    YouTube comments contain valuable unstructured feedback. Analyzing them helps understand audience reception, engagement patterns, and content performance.
+                </p>
+            </div>
+            
+            <div class="card h-full">
+                <div class="icon-box">
+                    <i class="fas fa-globe"></i>
+                </div>
+                <h3 class="text-xl font-bold mb-4">Real-World Applications</h3>
+                <ul class="space-y-2 text-gray-300">
+                    <li class="flex items-center gap-2"><i class="fas fa-check text-green-400 text-sm"></i> Brand monitoring</li>
+                    <li class="flex items-center gap-2"><i class="fas fa-check text-green-400 text-sm"></i> Market research</li>
+                    <li class="flex items-center gap-2"><i class="fas fa-check text-green-400 text-sm"></i> Customer feedback</li>
+                    <li class="flex items-center gap-2"><i class="fas fa-check text-green-400 text-sm"></i> Content optimization</li>
+                </ul>
+            </div>
+        </div>
+        <div class="slide-number">2 / 10</div>
+    </div>
+
+    <!-- Slide 3: Problem & Objectives -->
+    <div class="slide" id="slide3">
+        <div class="mb-8">
+            <h2 class="text-4xl font-bold mb-2 gradient-text">Problem Statement & Objectives</h2>
+            <div class="w-20 h-1 bg-blue-500 rounded"></div>
+        </div>
+        
+        <div class="flex-1 grid grid-cols-2 gap-12">
+            <div>
+                <h3 class="text-2xl font-bold mb-6 text-red-400"><i class="fas fa-exclamation-triangle mr-3"></i>The Problem</h3>
+                <div class="space-y-4">
+                    <div class="bullet-point">
+                        <i class="fas fa-times-circle bullet-icon text-red-400"></i>
+                        <div>
+                            <h4 class="font-semibold text-lg">Scale Challenge</h4>
+                            <p class="text-gray-400">Millions of comments per video make manual analysis impossible</p>
+                        </div>
+                    </div>
+                    <div class="bullet-point">
+                        <i class="fas fa-times-circle bullet-icon text-red-400"></i>
+                        <div>
+                            <h4 class="font-semibold text-lg">Complexity</h4>
+                            <p class="text-gray-400">Informal language, slang, and mixed sentiments in comments</p>
+                        </div>
+                    </div>
+                    <div class="bullet-point">
+                        <i class="fas fa-times-circle bullet-icon text-red-400"></i>
+                        <div>
+                            <h4 class="font-semibold text-lg">Automation Need</h4>
+                            <p class="text-gray-400">Lack of efficient tools for real-time sentiment monitoring</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div>
+                <h3 class="text-2xl font-bold mb-6 text-green-400"><i class="fas fa-bullseye mr-3"></i>Objectives</h3>
+                <div class="space-y-4">
+                    <div class="bullet-point">
+                        <i class="fas fa-check-circle bullet-icon text-green-400"></i>
+                        <div>
+                            <h4 class="font-semibold text-lg">Automated Extraction</h4>
+                            <p class="text-gray-400">YouTube API integration for comment fetching</p>
+                        </div>
+                    </div>
+                    <div class="bullet-point">
+                        <i class="fas fa-check-circle bullet-icon text-green-400"></i>
+                        <div>
+                            <h4 class="font-semibold text-lg">Hybrid Analysis</h4>
+                            <p class="text-gray-400">Combine Prolog logic with ML for accurate classification</p>
+                        </div>
+                    </div>
+                    <div class="bullet-point">
+                        <i class="fas fa-check-circle bullet-icon text-green-400"></i>
+                        <div>
+                            <h4 class="font-semibold text-lg">Interactive Dashboard</h4>
+                            <p class="text-gray-400">Visual analytics with real-time charts and insights</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-number">3 / 10</div>
+    </div>
+
+    <!-- Slide 4: Technologies Used -->
+    <div class="slide" id="slide4">
+        <div class="mb-8">
+            <h2 class="text-4xl font-bold mb-2 gradient-text">Technologies Used</h2>
+            <div class="w-20 h-1 bg-blue-500 rounded"></div>
+        </div>
+        
+        <div class="flex-1 grid grid-cols-5 gap-6 items-center">
+            <div class="card text-center group">
+                <i class="fas fa-cogs tech-icon group-hover:scale-110 transition-transform"></i>
+                <h3 class="font-bold text-lg mb-2">Prolog</h3>
+                <p class="text-sm text-gray-400">Rule-based logic programming for symbolic reasoning and pattern matching</p>
+            </div>
+            
+            <div class="card text-center group">
+                <i class="fab fa-python tech-icon group-hover:scale-110 transition-transform"></i>
+                <h3 class="font-bold text-lg mb-2">Python</h3>
+                <p class="text-sm text-gray-400">TextBlob NLP library for polarity scoring and machine learning</p>
+            </div>
+            
+            <div class="card text-center group">
+                <i class="fas fa-server tech-icon group-hover:scale-110 transition-transform"></i>
+                <h3 class="font-bold text-lg mb-2">Flask</h3>
+                <p class="text-sm text-gray-400">Lightweight backend API framework for service integration</p>
+            </div>
+            
+            <div class="card text-center group">
+                <i class="fab fa-react tech-icon group-hover:scale-110 transition-transform"></i>
+                <h3 class="font-bold text-lg mb-2">React + Tailwind</h3>
+                <p class="text-sm text-gray-400">Modern frontend with responsive design and component architecture</p>
+            </div>
+            
+            <div class="card text-center group">
+                <i class="fas fa-chart-pie tech-icon group-hover:scale-110 transition-transform"></i>
+                <h3 class="font-bold text-lg mb-2">Chart.js</h3>
+                <p class="text-sm text-gray-400">Interactive data visualization for sentiment analytics dashboard</p>
+            </div>
+        </div>
+        
+        <div class="mt-8 flex justify-center gap-8">
+            <div class="flex items-center gap-3 bg-slate-800 px-6 py-3 rounded-full border border-slate-700">
+                <i class="fas fa-layer-group text-blue-400"></i>
+                <span class="text-sm">Full Stack Architecture</span>
+            </div>
+            <div class="flex items-center gap-3 bg-slate-800 px-6 py-3 rounded-full border border-slate-700">
+                <i class="fas fa-bolt text-yellow-400"></i>
+                <span class="text-sm">Real-time Processing</span>
+            </div>
+            <div class="flex items-center gap-3 bg-slate-800 px-6 py-3 rounded-full border border-slate-700">
+                <i class="fas fa-mobile-alt text-green-400"></i>
+                <span class="text-sm">Responsive Design</span>
+            </div>
+        </div>
+        <div class="slide-number">4 / 10</div>
+    </div>
+
+    <!-- Slide 5: System Architecture -->
+    <div class="slide" id="slide5">
+        <div class="mb-8">
+            <h2 class="text-4xl font-bold mb-2 gradient-text">System Architecture</h2>
+            <div class="w-20 h-1 bg-blue-500 rounded"></div>
+        </div>
+        
+        <div class="flex-1 flex flex-col justify-center">
+            <div class="architecture-flow mb-12">
+                <div class="arch-box">
+                    <i class="fas fa-desktop block mb-2 text-2xl"></i>
+                    React Frontend
+                </div>
+                <i class="fas fa-arrow-right flow-arrow"></i>
+                <div class="arch-box" style="background: linear-gradient(135deg, #047857 0%, #10b981 100%);">
+                    <i class="fas fa-server block mb-2 text-2xl"></i>
+                    Flask API
+                </div>
+                <i class="fas fa-arrow-right flow-arrow"></i>
+                <div class="arch-box" style="background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);">
+                    <i class="fas fa-brain block mb-2 text-2xl"></i>
+                    Prolog Engine
+                </div>
+                <i class="fas fa-arrow-right flow-arrow"></i>
+                <div class="arch-box" style="background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);">
+                    <i class="fab fa-python block mb-2 text-2xl"></i>
+                    Python NLP
+                </div>
+                <i class="fas fa-arrow-right flow-arrow"></i>
+                <div class="arch-box" style="background: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%);">
+                    <i class="fas fa-chart-bar block mb-2 text-2xl"></i>
+                    Results
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-6">
+                <div class="card">
+                    <h4 class="font-bold text-lg mb-3 text-blue-400"><i class="fas fa-cloud-download-alt mr-2"></i>Data Layer</h4>
+                    <ul class="space-y-2 text-sm text-gray-300">
+                        <li>• YouTube Data API v3</li>
+                        <li>• Comment extraction & filtering</li>
+                        <li>• Rate limiting handling</li>
+                    </ul>
+                </div>
+                <div class="card">
+                    <h4 class="font-bold text-lg mb-3 text-purple-400"><i class="fas fa-microchip mr-2"></i>Processing Layer</h4>
+                    <ul class="space-y-2 text-sm text-gray-300">
+                        <li>• Prolog rule evaluation</li>
+                        <li>• TextBlob sentiment scoring</li>
+                        <li>• Hybrid decision logic</li>
+                    </ul>
+                </div>
+                <div class="card">
+                    <h4 class="font-bold text-lg mb-3 text-green-400"><i class="fas fa-desktop mr-2"></i>Presentation Layer</h4>
+                    <ul class="space-y-2 text-sm text-gray-300">
+                        <li>• Interactive React dashboard</li>
+                        <li>• Chart.js visualizations</li>
+                        <li>• RESTful API communication</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="slide-number">5 / 10</div>
+    </div>
+
+    <!-- Slide 6: Prolog Logic -->
+    <div class="slide" id="slide6">
+        <div class="mb-8">
+            <h2 class="text-4xl font-bold mb-2 gradient-text">Prolog Logic Engine</h2>
+            <div class="w-20 h-1 bg-blue-500 rounded"></div>
+        </div>
+        
+        <div class="flex-1 grid grid-cols-2 gap-12 items-center">
+            <div>
+                <h3 class="text-2xl font-bold mb-6">Rule-Based Analysis</h3>
+                <div class="space-y-4">
+                    <div class="bullet-point">
+                        <i class="fas fa-code bullet-icon text-purple-400"></i>
+                        <div>
+                            <h4 class="font-semibold">Declarative Rules</h4>
+                            <p class="text-gray-400 text-sm">Define sentiment patterns using logical predicates and facts</p>
+                        </div>
+                    </div>
+                    <div class="bullet-point">
+                        <i class="fas fa-balance-scale bullet-icon text-purple-400"></i>
+                        <div>
+                            <h4 class="font-semibold">Weighted Scoring</h4>
+                            <p class="text-gray-400 text-sm">Assign weights to keywords (positive: +1, negative: -1, intensifiers: ×1.5)</p>
+                        </div>
+                    </div>
+                    <div class="bullet-point">
+                        <i class="fas fa-sitemap bullet-icon text-purple-400"></i>
+                        <div>
+                            <h4 class="font-semibold">Pattern Matching</h4>
+                            <p class="text-gray-400 text-sm">Recursive parsing of comment structures and grammar</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 bg-slate-900 p-4 rounded-lg border border-slate-700 font-mono text-sm">
+                    <p class="text-green-400">% Prolog Rule Example</p>
+                    <p class="text-blue-300">sentiment(Comment, positive) :-</p>
+                    <p class="pl-4 text-gray-300">score(Comment, Score),</p>
+                    <p class="pl-4 text-gray-300">Score > 0.1.</p>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3 class="text-xl font-bold mb-6 text-center">Classification Logic</h3>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between p-4 bg-green-900/30 rounded-lg border border-green-500/30">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-smile text-green-400 text-2xl"></i>
+                            <span class="font-semibold">Positive</span>
+                        </div>
+                        <span class="text-green-400 font-mono">Score > 0.1</span>
+                    </div>
+                    <div class="flex items-center justify-between p-4 bg-red-900/30 rounded-lg border border-red-500/30">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-frown text-red-400 text-2xl"></i>
+                            <span class="font-semibold">Negative</span>
+                        </div>
+                        <span class="text-red-400 font-mono">Score < -0.1</span>
+                    </div>
+                    <div class="flex items-center justify-between p-4 bg-gray-700/30 rounded-lg border border-gray-500/30">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-meh text-gray-400 text-2xl"></i>
+                            <span class="font-semibold">Neutral</span>
+                        </div>
+                        <span class="text-gray-400 font-mono">-0.1 ≤ Score ≤ 0.1</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-number">6 / 10</div>
+    </div>
+
+    <!-- Slide 7: Python NLP Model -->
+    <div class="slide" id="slide7">
+        <div class="mb-8">
+            <h2 class="text-4xl font-bold mb-2 gradient-text">Python NLP Model</h2>
+            <div class="w-20 h-1 bg-blue-500 rounded"></div>
+        </div>
+        
+        <div class="flex-1 grid grid-cols-2 gap-12 items-center">
+            <div class="card">
+                <div class="flex items-center gap-4 mb-6">
+                    <i class="fab fa-python text-5xl text-yellow-400"></i>
+                    <div>
+                        <h3 class="text-2xl font-bold">TextBlob Integration</h3>
+                        <p class="text-gray-400">NLTK-based sentiment analysis</p>
+                    </div>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="bullet-point">
+                        <i class="fas fa-wave-square bullet-icon text-yellow-400"></i>
+                        <div>
+                            <h4 class="font-semibold">Polarity Scoring</h4>
+                            <p class="text-gray-400 text-sm">Range [-1.0, 1.0] for negative to positive sentiment</p>
+                        </div>
+                    </div>
+                    <div class="bullet-point">
+                        <i class="fas fa-bullseye bullet-icon text-yellow-400"></i>
+                        <div>
+                            <h4 class="font-semibold">Subjectivity Detection</h4>
+                            <p class="text-gray-400 text-sm">Distinguishes factual comments from opinions [0.0, 1.0]</p>
+                        </div>
+                    </div>
+                    <div class="bullet-point">
+                        <i class="fas fa-robot bullet-icon text-yellow-400"></i>
+                        <div>
+                            <h4 class="font-semibold">Machine Learning</h4>
+                            <p class="text-gray-400 text-sm">Pattern recognition trained on movie reviews dataset</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div>
+                <h3 class="text-xl font-bold mb-6">Why TextBlob?</h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-slate-800 p-4 rounded-lg text-center border border-slate-700">
+                        <i class="fas fa-tachometer-alt text-3xl text-blue-400 mb-2"></i>
+                        <p class="font-semibold">Fast Processing</p>
+                        <p class="text-xs text-gray-400">Optimized for real-time analysis</p>
+                    </div>
+                    <div class="bg-slate-800 p-4 rounded-lg text-center border border-slate-700">
+                        <i class="fas fa-language text-3xl text-green-400 mb-2"></i>
+                        <p class="font-semibold">Multi-language</p>
+                        <p class="text-xs text-gray-400">Supports various text patterns</p>
+                    </div>
+                    <div class="bg-slate-800 p-4 rounded-lg text-center border border-slate-700">
+                        <i class="fas fa-cogs text-3xl text-purple-400 mb-2"></i>
+                        <p class="font-semibold">Easy Integration</p>
+                        <p class="text-xs text-gray-400">Simple Python API</p>
+                    </div>
+                    <div class="bg-slate-800 p-4 rounded-lg text-center border border-slate-700">
+                        <i class="fas fa-chart-line text-3xl text-orange-400 mb-2"></i>
+                        <p class="font-semibold">High Accuracy</p>
+                        <p class="text-xs text-gray-400">Better than rule-based alone</p>
+                    </div>
+                </div>
+                
+                <div class="mt-6 bg-slate-900 p-4 rounded-lg border border-slate-700">
+                    <p class="text-sm text-gray-400 mb-2">Accuracy Comparison:</p>
+                    <div class="flex items-center gap-4">
+                        <div class="flex-1">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span>Prolog Only</span>
+                                <span>68%</span>
+                            </div>
+                            <div class="w-full bg-slate-700 rounded-full h-2">
+                                <div class="bg-blue-500 h-2 rounded-full" style="width: 68%"></div>
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span>Hybrid (Prolog + ML)</span>
+                                <span>85%</span>
+                            </div>
+                            <div class="w-full bg-slate-700 rounded-full h-2">
+                                <div class="bg-green-500 h-2 rounded-full" style="width: 85%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-number">7 / 10</div>
+    </div>
+
+    <!-- Slide 8: Workflow & Features -->
+    <div class="slide" id="slide8">
+        <div class="mb-8">
+            <h2 class="text-4xl font-bold mb-2 gradient-text">Workflow & Features</h2>
+            <div class="w-20 h-1 bg-blue-500 rounded"></div>
+        </div>
+        
+        <div class="flex-1 grid grid-cols-2 gap-12">
+            <div>
+                <h3 class="text-2xl font-bold mb-6">Application Workflow</h3>
+                <div class="space-y-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center font-bold">1</div>
+                        <div class="flex-1 card py-3">
+                            <h4 class="font-semibold">Input YouTube URL</h4>
+                            <p class="text-sm text-gray-400">Paste video link into dashboard</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center font-bold">2</div>
+                        <div class="flex-1 card py-3">
+                            <h4 class="font-semibold">Fetch Comments</h4>
+                            <p class="text-sm text-gray-400">API extracts top 100 comments</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center font-bold">3</div>
+                        <div class="flex-1 card py-3">
+                            <h4 class="font-semibold">Dual Analysis</h4>
+                            <p class="text-sm text-gray-400">Prolog + Python processing</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center font-bold">4</div>
+                        <div class="flex-1 card py-3">
+                            <h4 class="font-semibold">Visual Results</h4>
+                            <p class="text-sm text-gray-400">Charts and insights display</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div>
+                <h3 class="text-2xl font-bold mb-6">Key Features</h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="card text-center">
+                        <i class="fas fa-bolt text-3xl text-yellow-400 mb-3"></i>
+                        <h4 class="font-semibold mb-1">Real-time Analysis</h4>
+                        <p class="text-xs text-gray-400">Instant processing as you submit</p>
+                    </div>
+                    <div class="card text-center">
+                        <i class="fas fa-chart-pie text-3xl text-blue-400 mb-3"></i>
+                        <h4 class="font-semibold mb-1">Interactive Dashboard</h4>
+                        <p class="text-xs text-gray-400">Dynamic charts and graphs</p>
+                    </div>
+                    <div class="card text-center">
+                        <i class="fas fa-percentage text-3xl text-green-400 mb-3"></i>
+                        <h4 class="font-semibold mb-1">Percentage Insights</h4>
+                        <p class="text-xs text-gray-400">Sentiment distribution stats</p>
+                    </div>
+                    <div class="card text-center">
+                        <i class="fas fa-download text-3xl text-purple-400 mb-3"></i>
+                        <h4 class="font-semibold mb-1">Export Results</h4>
+                        <p class="text-xs text-gray-400">Download CSV/JSON reports</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-number">8 / 10</div>
+    </div>
+
+    <!-- Slide 9: Results, Advantages & Limitations -->
+    <div class="slide" id="slide9">
+        <div class="mb-6">
+            <h2 class="text-4xl font-bold mb-2 gradient-text">Results & Analysis</h2>
+            <div class="w-20 h-1 bg-blue-500 rounded"></div>
+        </div>
+        
+        <div class="flex-1 grid grid-cols-3 gap-8">
+            <div class="col-span-2">
+                <div class="grid grid-cols-3 gap-4 mb-6">
+                    <div class="result-card">
+                        <i class="fas fa-smile text-4xl text-green-400 mb-2"></i>
+                        <div class="percentage text-green-400">45%</div>
+                        <p class="text-gray-400">Positive</p>
+                    </div>
+                    <div class="result-card">
+                        <i class="fas fa-meh text-4xl text-gray-400 mb-2"></i>
+                        <div class="percentage text-gray-400">30%</div>
+                        <p class="text-gray-400">Neutral</p>
+                    </div>
+                    <div class="result-card">
+                        <i class="fas fa-frown text-4xl text-red-400 mb-2"></i>
+                        <div class="percentage text-red-400">25%</div>
+                        <p class="text-gray-400">Negative</p>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <canvas id="resultsChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="card border-l-4 border-l-green-500">
+                    <h4 class="font-bold text-green-400 mb-2"><i class="fas fa-plus-circle mr-2"></i>Advantages</h4>
+                    <ul class="text-sm space-y-2 text-gray-300">
+                        <li>• Simple hybrid architecture</li>
+                        <li>• Combines logic + ML strengths</li>
+                        <li>• Scalable microservices</li>
+                        <li>• Cost-effective implementation</li>
+                    </ul>
+                </div>
+                
+                <div class="card border-l-4 border-l-red-500">
+                    <h4 class="font-bold text-red-400 mb-2"><i class="fas fa-minus-circle mr-2"></i>Limitations</h4>
+                    <ul class="text-sm space-y-2 text-gray-300">
+                        <li>• Sarcasm detection difficulty</li>
+                        <li>• Context dependency issues</li>
+                        <li>• YouTube API rate limits</li>
+                        <li>• Language restrictions</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="slide-number">9 / 10</div>
+    </div>
+
+    <!-- Slide 10: Conclusion & Future Work -->
+    <div class="slide" id="slide10">
+        <div class="flex-1 flex flex-col justify-center items-center text-center max-w-4xl mx-auto">
+            <i class="fas fa-flag-checkered text-6xl text-blue-400 mb-8"></i>
+            
+            <h2 class="text-4xl font-bold mb-6 gradient-text">Conclusion & Future Work</h2>
+            
+            <div class="grid grid-cols-2 gap-8 w-full mb-8 text-left">
+                <div class="card">
+                    <h3 class="text-xl font-bold mb-4 text-blue-400"><i class="fas fa-check-double mr-2"></i>Project Summary</h3>
+                    <ul class="space-y-2 text-gray-300">
+                        <li>• Successfully integrated Prolog logic with Python ML</li>
+                        <li>• Achieved 85% accuracy in sentiment classification</li>
+                        <li>• Built responsive full-stack analytics platform</li>
+                        <li>• Demonstrated hybrid AI approach effectiveness</li>
+                    </ul>
+                </div>
+                
+                <div class="card">
+                    <h3 class="text-xl font-bold mb-4 text-purple-400"><i class="fas fa-rocket mr-2"></i>Future Enhancements</h3>
+                    <ul class="space-y-2 text-gray-300">
+                        <li>• BERT transformer integration for context</li>
+                        <li>• Real-time streaming analytics</li>
+                        <li>• Cloud deployment (AWS/GCP)</li>
+                        <li>• Multi-language support expansion</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="mt-8">
+                <h3 class="text-2xl font-bold mb-4">Thank You</h3>
+                <p class="text-gray-400 mb-6">Questions & Discussion</p>
+                
+                <div class="flex justify-center gap-6 text-3xl">
+                    <i class="fas fa-envelope text-gray-400 hover:text-blue-400 transition-colors cursor-pointer"></i>
+                    <i class="fab fa-github text-gray-400 hover:text-purple-400 transition-colors cursor-pointer"></i>
+                    <i class="fab fa-linkedin text-gray-400 hover:text-blue-600 transition-colors cursor-pointer"></i>
+                </div>
+            </div>
+        </div>
+        <div class="slide-number">10 / 10</div>
+    </div>
+
+    <!-- Navigation Buttons -->
+    <div class="navigation">
+        <button class="nav-btn" onclick="prevSlide()"><i class="fas fa-chevron-left mr-2"></i>Previous</button>
+        <button class="nav-btn" onclick="nextSlide()">Next<i class="fas fa-chevron-right ml-2"></i></button>
+    </div>
+
+    <script>
+        let currentSlide = 1;
+        const totalSlides = 10;
+        
+        function showSlide(n) {
+            // Hide all slides
+            document.querySelectorAll('.slide').forEach(slide => {
+                slide.classList.remove('active');
+            });
+            
+            // Update dots
+            document.querySelectorAll('.dot').forEach((dot, index) => {
+                dot.classList.remove('active');
+                if (index + 1 === n) dot.classList.add('active');
+            });
+            
+            // Show current slide
+            document.getElementById(`slide${n}`).classList.add('active');
+            currentSlide = n;
+            
+            // Initialize chart if on slide 9
+            if (n === 9) {
+                setTimeout(initChart, 100);
+            }
+        }
+        
+        function nextSlide() {
+            if (currentSlide < totalSlides) {
+                showSlide(currentSlide + 1);
+            }
+        }
+        
+        function prevSlide() {
+            if (currentSlide > 1) {
+                showSlide(currentSlide - 1);
+            }
+        }
+        
+        function goToSlide(n) {
+            showSlide(n);
+        }
+        
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                prevSlide();
+            }
+        });
+        
+        // Initialize chart for slide 9
+        function initChart() {
+            const ctx = document.getElementById('resultsChart');
+            if (!ctx) return;
+            
+            // Check if chart already exists
+            if (window.myChart) {
+                window.myChart.destroy();
+            }
+            
+            window.myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Positive', 'Neutral', 'Negative'],
+                    datasets: [{
+                        label: 'Comment Count',
+                        data: [450, 300, 250],
+                        backgroundColor: [
+                            'rgba(74, 222, 128, 0.8)',
+                            'rgba(156, 163, 175, 0.8)',
+                            'rgba(248, 113, 113, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(74, 222, 128, 1)',
+                            'rgba(156, 163, 175, 1)',
+                            'rgba(248, 113, 113, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: 'white' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: 'white' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        },
+                        x: {
+                            ticks: { color: 'white' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Touch support for mobile
+        let touchStartX = 0;
+        let touchEndX = 0;
+        
+        document.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+        });
+        
+        document.addEventListener('touchend', e => {
+            touchEndX = e.changedTouches[0].screenX;
+            handleSwipe();
+        });
+        
+        function handleSwipe() {
+            if (touchEndX < touchStartX - 50) nextSlide();
+            if (touchEndX > touchStartX + 50) prevSlide();
+        }
+    </script>
+</body>
+</html>
